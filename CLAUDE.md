@@ -45,7 +45,8 @@ token/cost stats). Multi-provider: **Claude Code**, **OpenAI Codex**,
 - **Claude Code**: OAuth token from `~/.claude/.credentials.json` → Anthropic
   usage endpoint (undocumented). Local stats scan `~/.claude/projects/**/*.jsonl`.
 - **Codex**: local files only — rate-limit snapshots + token counts in
-  `~/.codex/sessions/**/*.jsonl`; account from `~/.codex/auth.json`.
+  `~/.codex/sessions/**/*.jsonl` (finished sessions are compressed in place to
+  `.jsonl.zst`, read via zstd); account from `~/.codex/auth.json`.
 - **JetBrains AI**: local files only — reads the shared AI-credit quota from
   `AIAssistantQuotaManager2.xml` in the JetBrains config dir (Win
   `%APPDATA%/JetBrains/<IDE>`, mac `~/Library/Application Support/JetBrains`,

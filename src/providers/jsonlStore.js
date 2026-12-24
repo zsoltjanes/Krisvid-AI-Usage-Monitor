@@ -2,8 +2,14 @@
 
 const fs = require("fs");
 const path = require("path");
+const zlib = require("zlib");
 
-function listJsonlFiles(dir) {
+const ZST_EXT = ".zst";
+// Guards against a corrupt or hostile archive inflating without bound.
+const MAX_DECOMPRESSED_BYTES = 512 * 1024 * 1024;
+
+/** Lists *.jsonl files, plus *.jsonl.zst ones when `compressed` is set. */
+function listJsonlFiles(dir, { compressed = false } = {}) {
   const results = [];
   let entries;
   try {
@@ -14,8 +20,11 @@ function listJsonlFiles(dir) {
   for (const entry of entries) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
-      results.push(...listJsonlFiles(full));
-    } else if (entry.isFile() && entry.name.endsWith(".jsonl")) {
+      results.push(...listJsonlFiles(full, { compressed }));
+    } else if (
+      entry.isFile() &&
+      (entry.name.endsWith(".jsonl") || (compressed && entry.name.endsWith(".jsonl" + ZST_EXT)))
+    ) {
       results.push(full);
     }
   }
@@ -38,11 +47,28 @@ function readNewLines(filePath, fromByte) {
   const buffer = Buffer.alloc(length);
   fs.readSync(fd, buffer, 0, length, fromByte);
   fs.closeSync(fd);
+  return completeLines(buffer, fromByte);
+}
+
+/**
+ * Same contract as readNewLines for a zstd-compressed file; `fromByte` and
+ * `newSize` count decompressed bytes, so an offset stays valid when a plain
+ * file is later replaced by its compressed version.
+ */
+function readNewLinesZst(filePath, fromByte) {
+  const data = zlib.zstdDecompressSync(fs.readFileSync(filePath), {
+    maxOutputLength: MAX_DECOMPRESSED_BYTES,
+  });
+  if (data.length <= fromByte) return { lines: [], newSize: fromByte };
+  return completeLines(data.subarray(fromByte), fromByte);
+}
+
+function completeLines(buffer, fromByte) {
   const text = buffer.toString("utf8");
   // Only keep complete lines; if the last line has no trailing newline,
   // stop before it so the next incremental read picks it up whole.
   let usableText = text;
-  let newSize = stat.size;
+  let newSize = fromByte + buffer.length;
   if (!text.endsWith("\n")) {
     const lastNl = text.lastIndexOf("\n");
     if (lastNl === -1) {
@@ -170,4 +196,4 @@ function aggregateRecords(records) {
   };
 }
 
-module.exports = { listJsonlFiles, readNewLines, dayKey, hourKey, aggregateRecords };
+module.exports = { listJsonlFiles, readNewLines, readNewLinesZst, dayKey, hourKey, aggregateRecords };

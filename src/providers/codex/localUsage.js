@@ -1,14 +1,22 @@
 "use strict";
 
+const fs = require("fs");
 const path = require("path");
 const os = require("os");
 const { costForUsage } = require("./pricing");
-const { listJsonlFiles, readNewLines, dayKey, aggregateRecords } = require("../jsonlStore");
+const {
+  listJsonlFiles,
+  readNewLines,
+  readNewLinesZst,
+  dayKey,
+  aggregateRecords,
+} = require("../jsonlStore");
 
 const SESSIONS_DIR = path.join(os.homedir(), ".codex", "sessions");
 
 /**
  * Scans Codex CLI session rollout files (~/.codex/sessions/YYYY/MM/DD/*.jsonl).
+ * Codex compresses finished sessions in place to *.jsonl.zst.
  * Two things come out of the same files:
  *  - usage records from each token_count event's last_token_usage (per request)
  *  - the newest rate_limits snapshot, which doubles as the plan-limit source
@@ -17,31 +25,47 @@ const SESSIONS_DIR = path.join(os.homedir(), ".codex", "sessions");
  */
 class CodexUsageStore {
   constructor() {
-    // path -> { offset, model, project } — model comes from turn_context
-    // events and applies to the token_count events that follow it.
+    // plain .jsonl path (also for its .zst version, so compressing a session
+    // doesn't count it twice) -> { offset, model, project, zstStamp }
+    // — model comes from turn_context events and applies to the token_count
+    // events that follow it.
     this.fileState = new Map();
     this.records = []; // { date, model, costUsd, tokens, project }
     this.latestLimits = null; // { atMs, rateLimits }
   }
 
   scan() {
-    const files = listJsonlFiles(SESSIONS_DIR);
+    const files = listJsonlFiles(SESSIONS_DIR, { compressed: true });
+    const present = new Set(files);
     for (const file of files) {
+      // Both versions exist while one is being converted: the plain one wins.
+      if (file.endsWith(".zst") && present.has(file.slice(0, -4))) continue;
       this._scanFile(file);
     }
     return this.aggregate();
   }
 
   _scanFile(filePath) {
-    const prev = this.fileState.get(filePath) || { offset: 0, model: null, project: null };
+    const isZst = filePath.endsWith(".zst");
+    const key = isZst ? filePath.slice(0, -4) : filePath;
+    const prev = this.fileState.get(key) || { offset: 0, model: null, project: null };
     let result;
+    let zstStamp = null;
     try {
-      result = readNewLines(filePath, prev.offset);
+      if (isZst) {
+        // Don't decompress again on every poll unless the file changed.
+        const stat = fs.statSync(filePath);
+        zstStamp = `${stat.size}:${stat.mtimeMs}`;
+        if (zstStamp === prev.zstStamp) return;
+        result = readNewLinesZst(filePath, prev.offset);
+      } else {
+        result = readNewLines(filePath, prev.offset);
+      }
     } catch {
       return;
     }
-    const state = { offset: result.newSize, model: prev.model, project: prev.project };
-    this.fileState.set(filePath, state);
+    const state = { offset: result.newSize, model: prev.model, project: prev.project, zstStamp };
+    this.fileState.set(key, state);
     if (result.lines.length === 0) return;
 
     for (const line of result.lines) {
