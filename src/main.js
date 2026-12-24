@@ -2,6 +2,7 @@
 
 const { app, Tray, Menu, BrowserWindow, ipcMain, nativeImage, screen, shell } = require("electron");
 const path = require("path");
+const { pathToFileURL } = require("url");
 const { PROVIDERS } = require("./providers");
 const { loadSettings, saveSettings, clampPollIntervalMin, DEFAULT_POLL_INTERVAL_MIN } = require("./settings");
 const { loadWindowState, saveWindowState } = require("./windowState");
@@ -10,9 +11,12 @@ const { maybeCaptureScreenshot } = require("./devScreenshot");
 
 if (!app.isPackaged) {
   try {
-    require("electron-reloader")(module, { ignore: ["dist", "build", "scripts"] });
-  } catch {
+    // ES module that expects import.meta; this file is CommonJS, so pass its URL.
+    const { default: reloader } = require("electron-reloader");
+    reloader({ url: pathToFileURL(__filename).href }, { ignore: ["dist", "build", "scripts"] });
+  } catch (err) {
     // dev dependency not installed — live reload just stays off
+    if (err.code !== "MODULE_NOT_FOUND") console.error("live reload unavailable:", err.message);
   }
 }
 
@@ -322,8 +326,8 @@ function createPanel() {
   panel = new BrowserWindow(opts);
   panel.setAlwaysOnTop(Boolean(currentSettings.alwaysOnTop));
   panel.loadFile(path.join(__dirname, "..", "renderer", "index.html"));
-  panel.webContents.on("console-message", (_event, _level, message, line, sourceId) => {
-    console.log(`[renderer] ${message} (${sourceId}:${line})`);
+  panel.webContents.on("console-message", ({ message, lineNumber, sourceId }) => {
+    console.log(`[renderer] ${message} (${sourceId}:${lineNumber})`);
   });
   panel.webContents.on("did-fail-load", (_event, code, desc) => {
     console.log(`[renderer] did-fail-load ${code} ${desc}`);

@@ -2,7 +2,7 @@
 
 Krisvid is a lightweight Windows, macOS, and Linux tray app that monitors AI coding-agent usage: plan limits and local token/cost statistics for [Claude Code](https://claude.com/claude-code), [OpenAI Codex](https://openai.com/codex/), and [JetBrains AI](https://www.jetbrains.com/ai/) (AI Assistant / Junie), without having to run `/usage` manually.
 
-![platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-blue) ![node](https://img.shields.io/badge/node-%3E%3D18-green) ![license](https://img.shields.io/badge/license-ISC-lightgrey)
+![platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-blue) ![node](https://img.shields.io/badge/node-%3E%3D22.12-green) ![license](https://img.shields.io/badge/license-ISC-lightgrey)
 
 Repository: <https://github.com/zsoltjanes/Krisvid-AI-Usage-Monitor>
 
@@ -32,7 +32,7 @@ Each provider is read independently.
 
 **OpenAI Codex**
 
-Codex data is read from local files only. The app scans rate-limit snapshots and token-count events in `~/.codex/sessions/**/*.jsonl`; account data is read locally from `~/.codex/auth.json`.
+Codex data is read from local files only. The app scans rate-limit snapshots and token-count events in `~/.codex/sessions/**/*.jsonl` (including sessions Codex has compressed to `.jsonl.zst`); account data is read locally from `~/.codex/auth.json`.
 
 **JetBrains AI**
 
@@ -45,7 +45,7 @@ No telemetry is collected. The only external request is the Anthropic usage requ
 Download the matching artifact from [Releases](../../releases):
 
 - **Windows:** the `Krisvid Setup *.exe` installer.
-- **macOS:** the `.dmg` disk image or `.zip` archive.
+- **macOS:** the `.dmg` disk image or `.zip` archive (macOS 13 or newer).
 - **Linux:** the `.AppImage` or `.deb` package.
 
 Alternatively, run it from source on any supported operating system:
@@ -57,7 +57,7 @@ npm install
 npm start
 ```
 
-Requires Node.js and at least one supported tool installed and signed in: Claude Code (`~/.claude/.credentials.json`), OpenAI Codex (`~/.codex`), and/or a JetBrains IDE with AI Assistant / Junie (a cached `AIAssistantQuotaManager2.xml`).
+Requires Node.js 22.12 or newer and at least one supported tool installed and signed in: Claude Code (`~/.claude/.credentials.json`), OpenAI Codex (`~/.codex`), and/or a JetBrains IDE with AI Assistant / Junie (a cached `AIAssistantQuotaManager2.xml`).
 
 > When running from a Claude Code terminal, unset `ELECTRON_RUN_AS_NODE` first. For example: `env -u ELECTRON_RUN_AS_NODE npm start` in bash, or clear the variable in PowerShell/cmd.
 
