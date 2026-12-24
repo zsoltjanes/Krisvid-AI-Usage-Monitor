@@ -1,6 +1,6 @@
 {
   "name": "krisvid-ai-usage-monitor",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "description": "Krisvid — AI usage tray monitor",
   "main": "src/main.js",
   "scripts": {
